@@ -32,11 +32,25 @@ DEFAULT_SNAPSHOT = (
     / "dbo-snapshots.nt"
 )
 
+PN_CHARS_BASE = (
+    r"A-Za-z"
+    r"\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u02FF"
+    r"\u0370-\u037D\u037F-\u1FFF"
+    r"\u200C-\u200D\u2070-\u218F"
+    r"\u2C00-\u2FEF\u3001-\uD7FF"
+    r"\uF900-\uFDCF\uFDF0-\uFFFD"
+    r"\U00010000-\U000EFFFF"
+)
+BLANK_NODE_LABEL = (
+    r"_:[" + PN_CHARS_BASE + r"_0-9:]"
+    r"(?:[" + PN_CHARS_BASE + r"_:\-0-9\u00B7\u0300-\u036F\u203F-\u2040.]*"
+    r"[" + PN_CHARS_BASE + r"_:\-0-9\u00B7\u0300-\u036F\u203F-\u2040])?"
+)
 TRIPLE_PATTERN = re.compile(
-    r"^(?:<(?P<iri_subject>[^>]+)>|(?P<blank_subject>_:[^\s]+))"
-    r"[ \t]+<(?P<predicate>[^>]+)>"
-    r"[ \t]+<(?P<object>[^>]+)>"
-    r"[ \t]+\.(?:[ \t]+#.*)?$"
+    r"^(?:<(?P<iri_subject>[^>]+)>|(?P<blank_subject>" + BLANK_NODE_LABEL + r"))"
+    r"[ \t]*<(?P<predicate>[^>]+)>"
+    r"[ \t]*<(?P<object>[^>]+)>"
+    r"[ \t]*\.(?:[ \t]*#.*)?$"
 )
 IRI_ESCAPE = re.compile(r"\\(?:u([0-9A-Fa-f]{4})|U([0-9A-Fa-f]{8}))")
 
@@ -108,7 +122,7 @@ def main() -> int:
 
     targets = defaultdict(list)
     for line_number, subject, predicate, obj in unresolved:
-        targets[obj].append((line_number, subject, predicate))
+        targets[decode_iri(obj)].append((line_number, subject, predicate))
 
     print(
         f"{len(unresolved)} unresolved dbo: class reference(s) "

@@ -93,6 +93,62 @@ class CheckDboClassReferencesTests(unittest.TestCase):
         self.assertIn("line 2: _:property rdfs:domain", output)
         self.assertIn("MissingDomain", output)
 
+    def test_accepts_compact_ntriples_whitespace_layouts(self):
+        content = (
+            "<http://dbpedia.org/ontology/used>"
+            "<http://www.w3.org/2000/01/rdf-schema#range>"
+            "<http://dbpedia.org/ontology/MissingCompact>.\n"
+            "<http://dbpedia.org/ontology/used> "
+            "<http://www.w3.org/2000/01/rdf-schema#domain> "
+            "<http://dbpedia.org/ontology/MissingComment>.#comment\n"
+        )
+        status, output = run_checker(content)
+
+        self.assertEqual(status, 1)
+        self.assertIn("2 unresolved dbo: class reference(s)", output)
+        self.assertIn("MissingCompact", output)
+        self.assertIn("MissingComment", output)
+
+    def test_groups_escaped_and_unescaped_targets_together(self):
+        content = (
+            "<http://dbpedia.org/ontology/used> "
+            "<http://www.w3.org/2000/01/rdf-schema#range> "
+            "<http://dbpedia.org/ontology/Missing> .\n"
+            "<http://dbpedia.org/ontology/other> "
+            "<http://www.w3.org/2000/01/rdf-schema#domain> "
+            "<http://dbpedia.org/ontology/\\u004dissing> .\n"
+        )
+        status, output = run_checker(content)
+
+        self.assertEqual(status, 1)
+        self.assertIn("2 unresolved dbo: class reference(s) to 1 undeclared class(es)", output)
+        self.assertIn("line 1: <http://dbpedia.org/ontology/used> rdfs:range", output)
+        self.assertIn("line 2: <http://dbpedia.org/ontology/other> rdfs:domain", output)
+
+    def test_accepts_valid_blank_node_label_characters(self):
+        content = (
+            "_:property- <http://www.w3.org/2000/01/rdf-schema#domain> "
+            "<http://dbpedia.org/ontology/MissingHyphen> .\n"
+            "_:property\u0301 <http://www.w3.org/2000/01/rdf-schema#range> "
+            "<http://dbpedia.org/ontology/MissingMark> .\n"
+        )
+        status, output = run_checker(content)
+
+        self.assertEqual(status, 1)
+        self.assertIn("2 unresolved dbo: class reference(s)", output)
+        self.assertIn("line 1: _:property- rdfs:domain", output)
+        self.assertIn("line 2: _:property\u0301 rdfs:range", output)
+
+    def test_blank_node_label_does_not_consume_literal_terms(self):
+        content = (
+            '_:s<urn:p>"<http://www.w3.org/2000/01/rdf-schema#range>'
+            '<http://dbpedia.org/ontology/Fake"^^<urn:t>.\n'
+        )
+        status, output = run_checker(content)
+
+        self.assertEqual(status, 0)
+        self.assertIn("No unresolved dbo: class references", output)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -48,3 +48,20 @@ jobs:
                           run: |
                             # Run the script
                             bash  -c databus/dbpedia/ontology/databus-ontology-diffbot.sh
+                        - name: Report unresolved dbo class references
+                          if: always()
+                          run: |
+                            set +e
+                            python3 scripts/check_dbo_class_references.py > "$RUNNER_TEMP/dbo-class-references.txt" 2>&1
+                            status=$?
+                            {
+                              echo "## Unresolved dbo class references"
+                              echo
+                              echo '```text'
+                              cat "$RUNNER_TEMP/dbo-class-references.txt"
+                              echo '```'
+                              echo
+                              echo "Checker exit status: \`$status\` (report-only while #50 remains open)."
+                            } >> "$GITHUB_STEP_SUMMARY"
+                            cat "$RUNNER_TEMP/dbo-class-references.txt"
+                            exit 0

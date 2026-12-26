@@ -32,7 +32,19 @@ DEFAULT_SNAPSHOT = (
     / "dbo-snapshots.nt"
 )
 
-TRIPLE_PATTERN = re.compile(r"^<([^>]+)> <([^>]+)> <([^>]+)> \.$")
+TRIPLE_PATTERN = re.compile(
+    r"^(?:<(?P<iri_subject>[^>]+)>|(?P<blank_subject>_:[^\s]+))"
+    r"[ \t]+<(?P<predicate>[^>]+)>"
+    r"[ \t]+<(?P<object>[^>]+)>"
+    r"[ \t]+\.(?:[ \t]+#.*)?$"
+)
+IRI_ESCAPE = re.compile(r"\\(?:u([0-9A-Fa-f]{4})|U([0-9A-Fa-f]{8}))")
+
+
+def decode_iri(value: str) -> str:
+    return IRI_ESCAPE.sub(
+        lambda match: chr(int(match.group(1) or match.group(2), 16)), value
+    )
 
 
 def read_triples(snapshot: Path):
@@ -43,8 +55,17 @@ def read_triples(snapshot: Path):
                 continue
             match = TRIPLE_PATTERN.match(line)
             if match:
-                subject, predicate, obj = match.groups()
-                yield line_number, subject, predicate, obj
+                subject = (
+                    match.group("iri_subject")
+                    if match.group("iri_subject") is not None
+                    else match.group("blank_subject")
+                )
+                yield (
+                    line_number,
+                    subject,
+                    match.group("predicate"),
+                    match.group("object"),
+                )
 
 
 def find_unresolved_references(snapshot: Path):
@@ -52,13 +73,19 @@ def find_unresolved_references(snapshot: Path):
     references = []
 
     for line_number, subject, predicate, obj in read_triples(snapshot):
-        if predicate == RDF_TYPE and obj == OWL_CLASS:
-            declared_classes.add(subject)
-        elif predicate in CHECKED_PREDICATES and obj.startswith(DBO):
+        decoded_predicate = decode_iri(predicate)
+        decoded_object = decode_iri(obj)
+        decoded_subject = (
+            subject if subject.startswith("_:") else decode_iri(subject)
+        )
+        if decoded_predicate == RDF_TYPE and decoded_object == OWL_CLASS:
+            declared_classes.add(decoded_subject)
+        elif decoded_predicate in CHECKED_PREDICATES and decoded_object.startswith(DBO):
             references.append((line_number, subject, predicate, obj))
 
     unresolved = [
-        reference for reference in references if reference[3] not in declared_classes
+        reference for reference in references
+        if decode_iri(reference[3]) not in declared_classes
     ]
     return unresolved
 
@@ -90,8 +117,11 @@ def main() -> int:
     for target in sorted(targets):
         print(f"\n  <{target}>")
         for line_number, subject, predicate in targets[target]:
-            short_predicate = predicate[len(RDFS):]
-            print(f"    line {line_number}: <{subject}> rdfs:{short_predicate}")
+            short_predicate = decode_iri(predicate)[len(RDFS):]
+            subject_term = subject if subject.startswith("_:") else f"<{subject}>"
+            print(
+                f"    line {line_number}: {subject_term} rdfs:{short_predicate}"
+            )
     return 1
 
 

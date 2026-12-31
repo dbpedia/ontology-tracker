@@ -16,6 +16,8 @@ import org.dbpedia.ontologytracker.webservice.user.WebServiceUser;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.web.bind.annotation.*;
@@ -289,13 +291,12 @@ public class ServiceController extends Exception {
     
     // added by @asanchez75 for uploading two files
     @RequestMapping(value = "/users/ontologyUpload", method = RequestMethod.POST, consumes = {"multipart/form-data"},  headers = {"content-type=multipart/mixed","content-type=multipart/form-data"})    
-    @ResponseStatus(HttpStatus.OK)
     @ResponseBody
-    public String ontologyUpload(@RequestPart(value="ontology") MultipartFile ontology, @RequestPart(value="shacltest") MultipartFile shacltest, @RequestParam(value="format") String format, Authentication authentication) throws IOException, RdfReaderException {
+    public ResponseEntity<String> ontologyUpload(@RequestPart(value="ontology") MultipartFile ontology, @RequestPart(value="shacltest") MultipartFile shacltest, @RequestParam(value="format") String format, Authentication authentication) throws IOException, RdfReaderException {
     	 
     	    L.info("Multiple file upload!");
         
-    	    String out = "";
+            String out;
             
         switch(format) {
             case "text/turtle":
@@ -377,10 +378,19 @@ public class ServiceController extends Exception {
         } 
 
         catch (Exception e) {
-            L.info("An error occurred while uploading ontology and shacl tests files: " + e.getMessage());
+            L.error("An error occurred while validating uploaded ontology and SHACL tests files", e);
+            String message = e.getMessage();
+            if (message == null || message.trim().isEmpty()) {
+                message = e.getClass().getSimpleName();
+            }
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .contentType(MediaType.TEXT_PLAIN)
+                    .body("Ontology validation failed: " + message);
         }
         L.info(out);
-        return out;
+        return ResponseEntity.ok()
+                .contentType(MediaType.TEXT_PLAIN)
+                .body(out);
     }
 
     private String inputStreamToString(InputStream inputStream) {

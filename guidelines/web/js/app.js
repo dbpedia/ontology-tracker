@@ -172,6 +172,13 @@ function prevTab(elem) {
 let error = [];
 let error2 = new Map();
 
+function showUploadError(message) {
+    error = [];
+    error2.clear();
+    $("#num-error").text(message);
+    $("#list-error").empty();
+}
+
 function listTestResults(res) {
 
     let sev, msg, resource; //severity, message and resource
@@ -352,13 +359,26 @@ function ($) {
             success: function (r) {
                 // console.dir(r);
                 //$("#results").append(r);
-                if (r) {
-                    var response = JSON.parse(r);
-                    console.log(response);
-                    listTestResults(response);
+                if (r && r.trim()) {
+                    try {
+                        var response = JSON.parse(r);
+                        console.log(response);
+                        listTestResults(response);
+                    } catch (e) {
+                        showUploadError("Validation failed: invalid response from validation service.");
+                    }
                 } else {
-                    $("#num-error").html("0 tests failed, 0 violations");
+                    showUploadError("Validation failed: validation service returned an empty response.");
                 }
+            },
+            error: function (xhr) {
+                let detail = "validation service request failed.";
+                if (xhr && xhr.responseText && xhr.responseText.trim()) {
+                    detail = xhr.responseText.trim();
+                } else if (xhr && xhr.status) {
+                    detail = "validation service returned HTTP " + xhr.status + ".";
+                }
+                showUploadError("Validation failed: " + detail);
             },
             xhr: function () {
                 let xhr = new window.XMLHttpRequest();
@@ -367,9 +387,6 @@ function ($) {
         }).complete(function () {
             $(".lds-spinner").hide();
         });
-        /*request.fail(function(jqXHR, textStatus) {
-            console.log( "Request failed: " + textStatus );
-        });*/
     };
 
     uploadOntology.addEventListener('click', function (e) {

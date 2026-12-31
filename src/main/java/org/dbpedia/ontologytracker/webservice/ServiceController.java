@@ -377,15 +377,17 @@ public class ServiceController extends Exception {
 
         } 
 
-        catch (Exception e) {
-            L.error("An error occurred while validating uploaded ontology and SHACL tests files", e);
-            String message = e.getMessage();
-            if (message == null || message.trim().isEmpty()) {
-                message = e.getClass().getSimpleName();
-            }
+        catch (IllegalArgumentException e) {
+            L.error("Invalid SHACL input supplied for ontology validation", e);
             return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                     .contentType(MediaType.TEXT_PLAIN)
-                    .body("Ontology validation failed: " + message);
+                    .body("Ontology validation failed: invalid SHACL input.");
+        }
+        catch (Exception e) {
+            L.error("An error occurred while validating uploaded ontology and SHACL tests files", e);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .contentType(MediaType.TEXT_PLAIN)
+                    .body("Ontology validation failed due to an internal error.");
         }
         L.info(out);
         return ResponseEntity.ok()
